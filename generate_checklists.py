@@ -168,6 +168,12 @@ def create_parser():
         default=None,
     )
     parser.add_argument(
+        "--qmds-path",
+        type=pathlib.Path,
+        help="Path where the generated .qmd files are kept. Default: the qmds folder next to this script.",
+        default=None,
+    )
+    parser.add_argument(
         "--local-reports-path",
         type=pathlib.Path,
         help="Path to where MultiQC and reports folder should be saved locally.",
@@ -606,7 +612,7 @@ def parse_markdown_templates(config: dict) -> dict:
             if config["basename"] != ""
             else f"{label}.qmd"
         )
-        with open(outname, "w") as output_file:
+        with open(config["qmds_path"].joinpath(outname), "w") as output_file:
             output_file.write(header)
             # Write the template content
             with open(
@@ -647,7 +653,9 @@ def generate_markdown_output(config: dict, cmd: list, label: str):
     """Generate the markdown output using Quarto."""
     logging.debug("Generating markdown via Quarto...")
     try:
-        _ = subprocess.run(cmd, shell=False, check=True, capture_output=True)
+        _ = subprocess.run(
+            cmd, shell=False, check=True, capture_output=True, cwd=config["qmds_path"]
+        )
         output_stream = []
         outname = (
             f"{config['basename']}_{label}.md"
@@ -678,7 +686,9 @@ def generate_html_output(config: dict, cmd: list):
     """Generate the HTML output using Quarto."""
     logging.debug("Generating HTML via Quarto...")
     try:
-        _ = subprocess.run(cmd, shell=False, check=True, capture_output=True)
+        _ = subprocess.run(
+            cmd, shell=False, check=True, capture_output=True, cwd=config["qmds_path"]
+        )
         logging.debug("HTML file generated successfully.")
     except subprocess.CalledProcessError as e:
         stderr = e.stderr.decode("utf-8", errors="replace")
@@ -688,29 +698,17 @@ def generate_html_output(config: dict, cmd: list):
 
 def cleanup_temporary_data(config: dict):
     """Remove temporary files and directories created during the process."""
-    script_dir = pathlib.Path(__file__).resolve().parent
-    workdirs = (script_dir, pathlib.Path.cwd())
-    # Move the generated qmd files to the qmds directory
-    for workdir in workdirs:
-        files_list = list(workdir.glob(f"{config['basename']}*.qmd"))
-        for qmd in files_list:
-            if qmd.is_file():
-                qmd.rename(config["qmds_path"].joinpath(qmd.name))
-
     # Remove the quarto resource folders. These are created next to the
-    # source qmd files (i.e. in the working directory), not in the output
-    # directory, so only look at the top level of the working directories.
-    for workdir in workdirs:
-        paths_list = list(workdir.glob(f"{config['basename']}_*_files"))
-        for tmp_path in paths_list:
-            for path, dirs, files in tmp_path.walk(top_down=False):
-                for file in files:
-                    file_path = pathlib.Path(path).joinpath(file)
-                    if file_path.is_file():
-                        logging.debug(f"Removing temporary file: {file_path}")
-                        file_path.unlink()
-                logging.debug(f"Removing temporary directory: {path}")
-                path.rmdir()
+    # source qmd files (i.e. in the qmds directory), not in the output directory.
+    for tmp_path in config["qmds_path"].glob(f"{config['basename']}_*_files"):
+        for path, dirs, files in tmp_path.walk(top_down=False):
+            for file in files:
+                file_path = pathlib.Path(path).joinpath(file)
+                if file_path.is_file():
+                    logging.debug(f"Removing temporary file: {file_path}")
+                    file_path.unlink()
+            logging.debug(f"Removing temporary directory: {path}")
+            path.rmdir()
 
 
 if __name__ == "__main__":
@@ -757,11 +755,15 @@ if __name__ == "__main__":
     )
     validate_templates(config["templates_path"], extra_templates)
 
-    # Create the output directory if it doesn't exist
+    # Create the output directory if it doesn't exist. Quarto runs inside the
+    # qmds directory, so relative paths are resolved from the current one first.
+    config["output_path"] = config["output_path"].resolve()
     config["output_path"].mkdir(parents=True, exist_ok=True)
 
     # Set the path for the Quarto markdown files, and create the directory if it doesn't exist
-    config["qmds_path"] = pathlib.Path(__file__).resolve().parent.joinpath("qmds")
+    if not config["qmds_path"]:
+        config["qmds_path"] = pathlib.Path(__file__).resolve().parent.joinpath("qmds")
+    config["qmds_path"] = config["qmds_path"].resolve()
     config["qmds_path"].mkdir(parents=True, exist_ok=True)
 
     # Check if the output directory exists
