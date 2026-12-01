@@ -22,7 +22,7 @@ Clone the repository and run the following minimal command in the root directory
 python generate_checklists.py --output-path . --format html
 ```
 
-This will generate three checklists (i.e. QC, Delivery and Close) in HTML format in the current directory. It will also generate the corresponding `.qmd` files with the same base name, and place them in the `qmds` folder. A `.qmd` file is a Quarto document that can be edited and rendered to generate a new HTML file with the updated checklist.
+This will generate three checklists (i.e. QC, Delivery and Close) in HTML format in the current directory. It will also generate the corresponding `.qmd` files with the same base name, and place them in the `qmds` folder (or in `--qmds-path`). A `.qmd` file is a Quarto document that can be edited and rendered to generate a new HTML file with the updated checklist.
 
 To save an HTML checklist as a PDF while preserving the ticked checkboxes, open the HTML file in a web browser, tick the completed checklist items, and click the "Download PDF" button in the bottom-right corner (or use the browser's print dialog, e.g. `Ctrl+P` / `Cmd+P`), then choose "Save as PDF" as the destination.
 
@@ -62,6 +62,7 @@ quarto render qmds/<qmd_file> --to markdown --embed-resources --standalone
 - `--charon-url`: The URL for the Charon page. If not provided, the script will leave a generic placeholder (`<charon_url>`) in the output file.
 - `--quarto-path`: The path to the Quarto executable. If not provided, or if the executable is not found at the given path, the script will attempt to search for `quarto` in the system path.
 - `--output-path`: The directory where the output files will be saved. The default is the current directory.
+- `--qmds-path`: The directory where the generated `.qmd` files are kept. The default is the `qmds` folder in this repository. Quarto runs in this directory, so its `.quarto` cache is kept there too.
 - `--local-reports-path`: The local path where the MultiQC and reports folders are saved. If not provided, the script will leave a generic placeholder (`<local_reports_path>`) in the output file.
 - `--timestamp`: Whether to include a timestamp in the output file name. The default is `False`. If `True`, the output files will be named `<YYYYMMDD>_<project_id>_<Label>.{html,md,qmd}` (e.g. `20260127_P37871_QC.html`).
 - `--output-structure`: The structure of the output. The default is `flat`. The other option is `nested`. If `nested` is selected, the output files will be saved in a subdirectory named after the timestamp and project ID.
@@ -96,6 +97,7 @@ If a `config.json` file is present in the same directory as the script, it will 
 - `instrument [string]`
 - `visium_base_path [string]`
 - `local_reports_path [string]`
+- `qmds_path [string]`
 - `script_assets_path [string]`
 
 > Note: `config.json` is gitignored and will not be tracked. To get started, copy `config.json.example` to `config.json` and fill in the values that apply to your environment. Any keys omitted from `config.json` will fall back to their command-line argument counterparts.
